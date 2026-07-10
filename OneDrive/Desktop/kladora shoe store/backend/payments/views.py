@@ -1,3 +1,61 @@
-from django.shortcuts import render
+from rest_framework.views import APIView
+from rest_framework.response import Response
+from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework import status
+from django.shortcuts import get_object_or_404
+from orders.models import Order
+from .models import Payment
+from .mpesa import stk_push
 
-# Create your views here.
+
+class STKPushView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        order_id = request.data.get('order_id')
+        phone_number = request.data.get('phone_number')
+        order = get_object_or_404(Order, id=order_id, customer=request.user)
+
+        payment = Payment.objects.create(
+            order=order,
+            phone_number=phone_number,
+            amount=order.total_amount,
+            status='pending',
+        )
+
+        response_data = stk_push(phone_number, order.total_amount, order.id)
+        payment.checkout_request_id = response_data.get('CheckoutRequestID')
+        payment.save()
+
+        return Response(response_data, status=status.HTTP_200_OK)
+
+
+class MpesaCallbackView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        data = request.data
+        callback = data.get('Body', {}).get('stkCallback', {})
+        checkout_request_id = callback.get('CheckoutRequestID')
+        result_code = callback.get('ResultCode')
+
+        try:
+            payment = Payment.objects.get(checkout_request_id=checkout_request_id)
+        except Payment.DoesNotExist:
+            return Response(status=status.HTTP_404_NOT_FOUND)
+
+        payment.raw_callback_data = data
+
+        if result_code == 0:
+            payment.status = 'success'
+            items = callback.get('CallbackMetadata', {}).get('Item', [])
+            for item in items:
+                if item.get('Name') == 'MpesaReceiptNumber':
+                    payment.transaction_id = item.get('Value')
+            payment.order.status = 'paid'
+            payment.order.save()
+        else:
+            payment.status = 'failed'
+
+        payment.save()
+        return Response({"ResultCode": 0, "ResultDesc": "Accepted"})
