@@ -6,7 +6,11 @@ from django.shortcuts import get_object_or_404
 from .models import Cart, CartItem, Order, OrderItem
 from .serializers import CartSerializer, OrderSerializer
 from products.models import Product, ProductSize
-
+from accounts.utils import log_action
+from rest_framework.permissions import IsAuthenticated
+from django.db.models import Sum, Count
+from django.utils import timezone
+from datetime import timedelta
 
 class CartView(APIView):
     permission_classes = [IsAuthenticated]
@@ -94,3 +98,45 @@ class AllOrdersView(generics.ListAPIView):
     serializer_class = OrderSerializer
     permission_classes = [IsAuthenticated]
     queryset = Order.objects.all()
+
+    from accounts.utils import log_action
+from rest_framework.permissions import IsAuthenticated
+
+
+class OrderStatusUpdateView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, pk):
+        if request.user.role != 'founder_admin':
+            return Response({'error': 'Not authorized'}, status=status.HTTP_403_FORBIDDEN)
+
+        order = get_object_or_404(Order, id=pk)
+        old_status = order.status
+        new_status = request.data.get('status')
+        order.status = new_status
+        order.save()
+
+        log_action(request.user, 'updated_order_status', 'Order', order.id,
+                   {'old_status': old_status, 'new_status': new_status})
+
+        return Response(OrderSerializer(order).data)
+
+class SalesAnalyticsView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        if request.user.role != 'founder_admin':
+            return Response({'error': 'Not authorized'}, status=status.HTTP_403_FORBIDDEN)
+
+        thirty_days_ago = timezone.now() - timedelta(days=30)
+        recent_orders = Order.objects.filter(created_at__gte=thirty_days_ago, status='paid')
+
+        total_revenue = recent_orders.aggregate(total=Sum('total_amount'))['total'] or 0
+        total_orders = recent_orders.count()
+        all_orders_count = Order.objects.count()
+
+        return Response({
+            'total_revenue_30d': total_revenue,
+            'total_orders_30d': total_orders,
+            'all_time_orders': all_orders_count,
+        })        
