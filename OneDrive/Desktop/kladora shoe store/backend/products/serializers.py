@@ -15,9 +15,14 @@ class ProductSizeSerializer(serializers.ModelSerializer):
 
 
 class ProductImageSerializer(serializers.ModelSerializer):
+    image = serializers.SerializerMethodField()
+
     class Meta:
         model = ProductImage
         fields = ['id', 'image', 'is_primary']
+
+    def get_image(self, obj):
+        return obj.image.url if obj.image else None
 
 
 class ProductSerializer(serializers.ModelSerializer):
