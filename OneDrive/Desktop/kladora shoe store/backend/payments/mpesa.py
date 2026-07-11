@@ -18,7 +18,7 @@ def stk_push(phone_number, amount, order_id):
     passkey = settings.MPESA_PASSKEY
     timestamp = datetime.now().strftime('%Y%m%d%H%M%S')
     password = base64.b64encode(f"{shortcode}{passkey}{timestamp}".encode()).decode()
-
+    print("CALLBACK URL BEING SENT:", repr(settings.MPESA_CALLBACK_URL))  # TEMP DEBUG
     url = "https://sandbox.safaricom.co.ke/mpesa/stkpush/v1/processrequest"
     headers = {"Authorization": f"Bearer {access_token}"}
     payload = {

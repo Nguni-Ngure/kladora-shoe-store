@@ -24,11 +24,12 @@ class STKPushView(APIView):
         )
 
         response_data = stk_push(phone_number, order.total_amount, order.id)
+        print("MPESA RESPONSE:", response_data)  # TEMPORARY DEBUG LINE
+
         payment.checkout_request_id = response_data.get('CheckoutRequestID')
         payment.save()
 
         return Response(response_data, status=status.HTTP_200_OK)
-
 
 class MpesaCallbackView(APIView):
     permission_classes = [AllowAny]
