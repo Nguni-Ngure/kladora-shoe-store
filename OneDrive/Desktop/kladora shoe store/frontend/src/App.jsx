@@ -7,7 +7,7 @@ import Checkout from './pages/Checkout';
 import Login from './pages/Login';
 import Dashboard from './pages/admin/Dashboard';
 import AdminOrders from './pages/admin/Orders';
-import AuditLogPage from './pages/admin/AuditLog';
+import AuditLogPage from './pages/admin/Auditlog';
 
 function App() {
   return (
