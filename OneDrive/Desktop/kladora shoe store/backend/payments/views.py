@@ -1,6 +1,6 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated, AllowAny
+from rest_framework.permissions import AllowAny
 from rest_framework import status
 from django.shortcuts import get_object_or_404
 from orders.models import Order
@@ -9,12 +9,15 @@ from .mpesa import stk_push
 
 
 class STKPushView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
+    authentication_classes = []  # guests never carry a JWT — this must not require IsAuthenticated
 
     def post(self, request):
         order_id = request.data.get('order_id')
         phone_number = request.data.get('phone_number')
-        order = get_object_or_404(Order, id=order_id, customer=request.user)
+        # No longer filtered by customer=request.user — guest orders have
+        # customer=None, so that filter would 404 on every real order now.
+        order = get_object_or_404(Order, id=order_id)
 
         payment = Payment.objects.create(
             order=order,
@@ -30,6 +33,7 @@ class STKPushView(APIView):
         payment.save()
 
         return Response(response_data, status=status.HTTP_200_OK)
+
 
 class MpesaCallbackView(APIView):
     permission_classes = [AllowAny]

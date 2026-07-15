@@ -4,11 +4,27 @@ from products.models import Product, ProductSize
 
 
 class Cart(models.Model):
-    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name='cart')
+    """
+    A cart belongs to EITHER a logged-in user OR an anonymous guest session
+    — never both. Guests (customers) never log in, so `user` stays null for
+    them and `session_key` (tied to Django's session cookie) identifies
+    their cart instead. Founders/staff testing the site while logged in
+    still get the original per-user cart behavior.
+    """
+    user = models.OneToOneField(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.CASCADE,
+        related_name='cart',
+        null=True,
+        blank=True,
+    )
+    session_key = models.CharField(max_length=40, null=True, blank=True, unique=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):
-        return f"Cart - {self.user.username}"
+        if self.user:
+            return f"Cart - {self.user.username}"
+        return f"Cart - guest ({self.session_key})"
 
     @property
     def total_price(self):
@@ -41,16 +57,31 @@ class Order(models.Model):
         ('delivered', 'Delivered'),
         ('cancelled', 'Cancelled'),
     )
-    customer = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.SET_NULL, null=True, related_name='orders')
+    # customer stays null for guest orders — which is now the normal case.
+    customer = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='orders',
+    )
+    # Guests never have an account, so we capture contact details directly
+    # on the order instead of relying on a user record.
+    guest_name = models.CharField(max_length=150, blank=True, default='')
+    guest_phone = models.CharField(max_length=20, blank=True, default='')
+
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='pending')
     total_amount = models.DecimalField(max_digits=10, decimal_places=2)
     shipping_address = models.TextField()
-    payment_method = models.CharField(max_length=20, choices=(('mpesa', 'M-Pesa'), ('card', 'Card')), default='mpesa')
+    payment_method = models.CharField(
+        max_length=20, choices=(('mpesa', 'M-Pesa'), ('card', 'Card')), default='mpesa'
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
     def __str__(self):
-        return f"Order #{self.id} - {self.customer}"
+        who = self.customer.username if self.customer else (self.guest_name or "Guest")
+        return f"Order #{self.id} - {who}"
 
 
 class OrderItem(models.Model):

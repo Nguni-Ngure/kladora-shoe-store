@@ -35,6 +35,9 @@ class OrderSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = Order
-        fields = ['id', 'customer', 'status', 'total_amount', 'shipping_address',
-                  'payment_method', 'items', 'created_at']
+        fields = [
+            'id', 'customer', 'guest_name', 'guest_phone', 'status',
+            'total_amount', 'shipping_address', 'payment_method', 'items',
+            'created_at',
+        ]
         read_only_fields = ['id', 'customer', 'total_amount', 'created_at']

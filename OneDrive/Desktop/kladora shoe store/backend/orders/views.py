@@ -1,40 +1,58 @@
 from rest_framework.views import APIView
 from rest_framework.response import Response
-from rest_framework.permissions import IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework import status, generics
 from django.shortcuts import get_object_or_404
 from .models import Cart, CartItem, Order, OrderItem
 from .serializers import CartSerializer, OrderSerializer
 from products.models import Product, ProductSize
 from accounts.utils import log_action
-from rest_framework.permissions import IsAuthenticated
-from django.db.models import Sum, Count
+from .permissions import IsFounderAdmin
+from django.db.models import Sum
 from django.utils import timezone
 from datetime import timedelta
 
-class CartView(APIView):
-    permission_classes = [IsAuthenticated]
 
-    def get_cart(self, user):
-        cart, _ = Cart.objects.get_or_create(user=user)
+def get_or_create_cart(request):
+    """
+    Returns the right cart for this request:
+    - Logged-in user (founder/staff testing the storefront) -> their own cart.
+    - Everyone else (every real customer) -> a cart tied to their anonymous
+      Django session. No account is ever required to shop.
+    """
+    if request.user and request.user.is_authenticated:
+        cart, _ = Cart.objects.get_or_create(user=request.user)
         return cart
 
+    if not request.session.session_key:
+        request.session.save()
+    cart, _ = Cart.objects.get_or_create(session_key=request.session.session_key, user=None)
+    return cart
+
+
+class CartView(APIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []  # avoids DRF session-auth CSRF checks for guest requests
+
     def get(self, request):
-        cart = self.get_cart(request.user)
+        cart = get_or_create_cart(request)
         return Response(CartSerializer(cart).data)
 
 
 class CartAddItemView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
+    authentication_classes = []
 
     def post(self, request):
-        cart, _ = Cart.objects.get_or_create(user=request.user)
+        cart = get_or_create_cart(request)
         product = get_object_or_404(Product, id=request.data.get('product_id'))
         size = get_object_or_404(ProductSize, id=request.data.get('size_id'))
         quantity = int(request.data.get('quantity', 1))
 
-        item, created = CartItem.objects.get_or_create(cart=cart, product=product, size=size,
-                                                          defaults={'quantity': quantity})
+        item, created = CartItem.objects.get_or_create(
+            cart=cart, product=product, size=size,
+            defaults={'quantity': quantity},
+        )
         if not created:
             item.quantity += quantity
             item.save()
@@ -43,33 +61,38 @@ class CartAddItemView(APIView):
 
 
 class CartItemDetailView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
+    authentication_classes = []
 
     def patch(self, request, pk):
-        item = get_object_or_404(CartItem, id=pk, cart__user=request.user)
+        cart = get_or_create_cart(request)
+        item = get_object_or_404(CartItem, id=pk, cart=cart)
         quantity = request.data.get('quantity')
         if quantity is not None:
             item.quantity = int(quantity)
             item.save()
-        return Response(CartSerializer(item.cart).data)
+        return Response(CartSerializer(cart).data)
 
     def delete(self, request, pk):
-        item = get_object_or_404(CartItem, id=pk, cart__user=request.user)
-        cart = item.cart
+        cart = get_or_create_cart(request)
+        item = get_object_or_404(CartItem, id=pk, cart=cart)
         item.delete()
         return Response(CartSerializer(cart).data)
 
 
 class OrderCreateView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [AllowAny]
+    authentication_classes = []
 
     def post(self, request):
-        cart = get_object_or_404(Cart, user=request.user)
+        cart = get_or_create_cart(request)
         if not cart.items.exists():
             return Response({'error': 'Cart is empty'}, status=status.HTTP_400_BAD_REQUEST)
 
         order = Order.objects.create(
-            customer=request.user,
+            customer=request.user if request.user.is_authenticated else None,
+            guest_name=request.data.get('guest_name', ''),
+            guest_phone=request.data.get('guest_phone', ''),
             total_amount=cart.total_price,
             shipping_address=request.data.get('shipping_address', ''),
             payment_method=request.data.get('payment_method', 'mpesa'),
@@ -78,7 +101,7 @@ class OrderCreateView(APIView):
             OrderItem.objects.create(
                 order=order,
                 product=item.product,
-                size=item.size.size,
+                size=item.size,
                 quantity=item.quantity,
                 price_at_purchase=item.product.discount_price or item.product.price,
             )
@@ -87,8 +110,12 @@ class OrderCreateView(APIView):
 
 
 class MyOrdersView(generics.ListAPIView):
+    """
+    Kept for completeness — no longer part of the normal customer flow
+    since guests have no account to look orders up by.
+    """
     serializer_class = OrderSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsFounderAdmin]
 
     def get_queryset(self):
         return Order.objects.filter(customer=self.request.user)
@@ -96,20 +123,14 @@ class MyOrdersView(generics.ListAPIView):
 
 class AllOrdersView(generics.ListAPIView):
     serializer_class = OrderSerializer
-    permission_classes = [IsAuthenticated]
-    queryset = Order.objects.all()
-
-    from accounts.utils import log_action
-from rest_framework.permissions import IsAuthenticated
+    permission_classes = [IsFounderAdmin]
+    queryset = Order.objects.all().order_by('-created_at')
 
 
 class OrderStatusUpdateView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsFounderAdmin]
 
     def patch(self, request, pk):
-        if request.user.role != 'founder_admin':
-            return Response({'error': 'Not authorized'}, status=status.HTTP_403_FORBIDDEN)
-
         order = get_object_or_404(Order, id=pk)
         old_status = order.status
         new_status = request.data.get('status')
@@ -121,13 +142,11 @@ class OrderStatusUpdateView(APIView):
 
         return Response(OrderSerializer(order).data)
 
+
 class SalesAnalyticsView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsFounderAdmin]
 
     def get(self, request):
-        if request.user.role != 'founder_admin':
-            return Response({'error': 'Not authorized'}, status=status.HTTP_403_FORBIDDEN)
-
         thirty_days_ago = timezone.now() - timedelta(days=30)
         recent_orders = Order.objects.filter(created_at__gte=thirty_days_ago, status='paid')
 
@@ -139,4 +158,4 @@ class SalesAnalyticsView(APIView):
             'total_revenue_30d': total_revenue,
             'total_orders_30d': total_orders,
             'all_time_orders': all_orders_count,
-        })        
+        })
