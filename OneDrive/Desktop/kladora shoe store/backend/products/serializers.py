@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import Category, Product, ProductSize, ProductImage
+from .models import Category, Product, ProductSize, ProductImage, ProductColor
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -19,20 +19,28 @@ class ProductImageSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = ProductImage
-        fields = ['id', 'image', 'is_primary']
+        fields = ['id', 'image', 'is_primary','color']
 
     def get_image(self, obj):
         return obj.image.url if obj.image else None
+
+class ProductColorSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductColor
+        fields = ['id', 'name', 'hex_code']        
 
 
 class ProductSerializer(serializers.ModelSerializer):
     sizes = ProductSizeSerializer(many=True, read_only=True)
     images = ProductImageSerializer(many=True, read_only=True)
+    colors = ProductColorSerializer(many=True, read_only=True)
     category = CategorySerializer(read_only=True)
 
     class Meta:
         model = Product
         fields = ['id', 'name', 'slug', 'description', 'brand', 'category',
-                  'price', 'discount_price', 'is_active', 'sizes', 'images',
-                  'created_by', 'created_at']
+                  'price', 'discount_price', 'is_active', 'sizes', 'images', 'colors',
+                  'created_by', 'created_at', 'is_featured_drop', 'drop_ends_at',
+                  'drop_description']
         read_only_fields = ['id', 'slug', 'created_by', 'created_at']
+

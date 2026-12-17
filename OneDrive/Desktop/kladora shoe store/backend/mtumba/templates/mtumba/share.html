@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>{{ shoe.name }} — Kladora Mtumba</title>
+  <meta property="og:title" content="{{ shoe.name }} ({{ shoe.brand }}, size {{ shoe.size }})">
+  <meta property="og:description" content="KSh {{ shoe.price }} — Kladora Mtumba Collection">
+  <meta property="og:image" content="{{ image_url }}">
+  <meta property="og:type" content="product">
+</head>
+<body style="font-family: sans-serif; text-align:center; padding:40px;">
+  <img src="{{ image_url }}" style="max-width:300px; border-radius:12px;" alt="{{ shoe.name }}" />
+  <h2>{{ shoe.name }}</h2>
+  <p>{{ shoe.brand }} · Size {{ shoe.size }}</p>
+  <p>KSh {{ shoe.price }}</p>
+</body>
+</html>

@@ -15,7 +15,7 @@ export default function Login() {
       localStorage.setItem('access', res.data.access);
       localStorage.setItem('refresh', res.data.refresh);
       localStorage.setItem('user', JSON.stringify(res.data.user));
-      navigate('/shop');
+      navigate(res.data.user.role === 'founder_admin' ? '/admin' : '/shop');
     } catch (err) {
       setError('Invalid username or password.');
     }

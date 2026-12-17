@@ -15,8 +15,13 @@ export function CartProvider({ children }) {
     }
   };
 
-  const addItem = async (productId, sizeId, quantity = 1) => {
-    await axios.post('/cart/add/', { product_id: productId, size_id: sizeId, quantity });
+  const addItem = async (productId, sizeId, quantity = 1, colorId = null) => {
+    await axios.post('/cart/add/', { product_id: productId, size_id: sizeId, quantity, color_id: colorId });
+    fetchCart();
+  };
+
+  const addMtumbaItem = async (mtumbaShoeId) => {
+    await axios.post('/cart/add/', { mtumba_shoe_id: mtumbaShoeId, quantity: 1 });
     fetchCart();
   };
 
@@ -33,7 +38,7 @@ export function CartProvider({ children }) {
   useEffect(() => { fetchCart(); }, []);
 
   return (
-    <CartContext.Provider value={{ cart, addItem, updateItem, removeItem, fetchCart }}>
+    <CartContext.Provider value={{ cart, addItem, addMtumbaItem, updateItem, removeItem, fetchCart }}>
       {children}
     </CartContext.Provider>
   );

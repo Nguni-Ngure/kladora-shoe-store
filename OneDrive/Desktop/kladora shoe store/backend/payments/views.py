@@ -4,11 +4,14 @@ from rest_framework.permissions import AllowAny
 from rest_framework import status
 from django.shortcuts import get_object_or_404
 from orders.models import Order
+from django.utils import timezone
+from datetime import timedelta
 from .models import Payment
 from .mpesa import stk_push
 
 
 class STKPushView(APIView):
+    throttle_scope = 'stk_push'
     permission_classes = [AllowAny]
     authentication_classes = []  # guests never carry a JWT — this must not require IsAuthenticated
 
@@ -18,6 +21,21 @@ class STKPushView(APIView):
         # No longer filtered by customer=request.user — guest orders have
         # customer=None, so that filter would 404 on every real order now.
         order = get_object_or_404(Order, id=order_id)
+
+        if order.status == 'paid':
+          return Response(
+            {"error": "This order has already been paid for."},
+            status=status.HTTP_400_BAD_REQUEST,
+          )
+        recent_cutoff = timezone.now() - timedelta(minutes=2)
+        existing_pending = Payment.objects.filter(
+          order=order, status='pending', created_at__gte=recent_cutoff
+        ).first()
+        if existing_pending:
+          return Response(
+          {"error": "A payment request is already pending for this order. Check your phone."},
+          status=status.HTTP_409_CONFLICT,
+          )    
 
         payment = Payment.objects.create(
             order=order,
@@ -36,7 +54,7 @@ class STKPushView(APIView):
 
 
 class MpesaCallbackView(APIView):
-    permission_classes = [AllowAny]
+    permission_classes = [AllowAny], 
 
     def post(self, request):
         data = request.data

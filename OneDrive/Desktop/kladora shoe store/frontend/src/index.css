@@ -1,1 +1,35 @@
 @import "tailwindcss";
+/* Add this block to frontend/src/index.css */
+
+:root {
+  /* Light mode (default) */
+  --kd-bg: #ffffff;
+  --kd-surface: #f5f3ef;      /* slightly warm off-white, for cards/sections */
+  --kd-text: #0a0a0a;
+  --kd-muted: #6b6b6b;
+  --kd-border: rgba(0, 0, 0, 0.1);
+  --kd-accent: #d8c7a1;       /* beige — replaces orange throughout */
+  --kd-accent-hover: #c9b489;
+  --kd-accent-text: #0a0a0a;  /* text color used ON TOP of the beige accent */
+}
+
+.dark {
+  --kd-bg: #0a0a0a;
+  --kd-surface: #1a1a1a;
+  --kd-text: #ffffff;
+  --kd-muted: #9a9a9a;
+  --kd-border: rgba(255, 255, 255, 0.12);
+  --kd-accent: #c9b896;       /* slightly deeper beige for contrast on black */
+  --kd-accent-hover: #d8c7a1;
+  --kd-accent-text: #0a0a0a;
+}
+
+/* Brand marquee — seamless infinite scroll, used by TrustedBrands.jsx */
+.kd-marquee-track {
+  animation: kd-marquee 25s linear infinite;
+}
+
+@keyframes kd-marquee {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}

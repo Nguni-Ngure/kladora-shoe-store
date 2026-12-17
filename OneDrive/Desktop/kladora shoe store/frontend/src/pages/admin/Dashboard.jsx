@@ -240,12 +240,18 @@ export default function Dashboard() {
         >
           Manage Orders
         </Link>
-        <Link
+       <Link
           to="/admin/audit-log"
           className="px-6 py-3 border border-[#2A2A2E] text-white font-['Inter'] font-semibold text-sm hover:border-white transition-colors"
         >
           Audit Log
-        </Link>
+       </Link>
+      <Link
+          to="/admin/testimonials"
+          className="px-6 py-3 border border-[#2A2A2E] text-white font-['Inter'] font-semibold text-sm hover:border-white transition-colors"
+        >
+          Testimonials
+      </Link>
       </div>
     </div>
   );

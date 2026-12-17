@@ -11,3 +11,8 @@ frontend/dist/
 
 # General
 .DS_Store
+*.exe
+~$*
+
+__pycache__/
+*.pyc
